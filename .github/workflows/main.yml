@@ -9,7 +9,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build app
-        run: bash build.sh
+        run: |
+          set -euo pipefail
+          APP="build/ScreenRecorder.app"
+          rm -rf build
+          mkdir -p "$APP/Contents/MacOS"
+          swiftc -O -swift-version 5 -target x86_64-apple-macos13.0 Sources/main.swift -o build/ScreenRecorder-x86_64
+          swiftc -O -swift-version 5 -target arm64-apple-macos13.0 Sources/main.swift -o build/ScreenRecorder-arm64
+          lipo -create build/ScreenRecorder-arm64 build/ScreenRecorder-x86_64 -output "$APP/Contents/MacOS/ScreenRecorder"
+          cp Info.plist "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+          cd build
+          ditto -c -k --keepParent ScreenRecorder.app ScreenRecorder.zip
       - name: Upload app
         uses: actions/upload-artifact@v4
         with:
