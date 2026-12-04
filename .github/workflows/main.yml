@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - name: Build app
@@ -14,13 +14,31 @@ jobs:
           APP="build/ScreenRecorder.app"
           rm -rf build
           mkdir -p "$APP/Contents/MacOS"
-          swiftc -O -swift-version 5 -target x86_64-apple-macos13.0 Sources/main.swift -o build/ScreenRecorder-x86_64
-          swiftc -O -swift-version 5 -target arm64-apple-macos13.0 Sources/main.swift -o build/ScreenRecorder-arm64
+          for ARCH in arm64 x86_64; do
+            swiftc -O -swift-version 5 -target "${ARCH}-apple-macos13.0" Sources/main.swift -o "build/ScreenRecorder-$ARCH"
+          done
           lipo -create build/ScreenRecorder-arm64 build/ScreenRecorder-x86_64 -output "$APP/Contents/MacOS/ScreenRecorder"
-          cp Info.plist "$APP/Contents/Info.plist"
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>ScreenRecorder</string>
+            <key>CFBundleDisplayName</key><string>Screen Recorder</string>
+            <key>CFBundleIdentifier</key><string>com.local.screenrecorder</string>
+            <key>CFBundleExecutable</key><string>ScreenRecorder</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>LSMinimumSystemVersion</key><string>13.0</string>
+            <key>LSUIElement</key><true/>
+            <key>NSMicrophoneUsageDescription</key><string>ভয়েস রেকর্ড করার জন্য মাইক দরকার।</string>
+            <key>NSScreenCaptureUsageDescription</key><string>স্ক্রিন রেকর্ড করার জন্য অনুমতি দরকার।</string>
+          </dict>
+          </plist>
+          PLIST
           codesign --force --deep --sign - "$APP"
-          cd build
-          ditto -c -k --keepParent ScreenRecorder.app ScreenRecorder.zip
+          (cd build && ditto -c -k --keepParent ScreenRecorder.app ScreenRecorder.zip)
       - name: Upload app
         uses: actions/upload-artifact@v4
         with:
